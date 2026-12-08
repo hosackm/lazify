@@ -58,6 +58,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.st.IsPaused = true
 			}
 			return m, playPause(m.client)
+		case "n":
+			// No optimistic state flip: the metadata event for the new
+			// track arrives momentarily and carries everything we need.
+			return m, skip(m.client, m.client.Next)
+		case "N":
+			return m, skip(m.client, m.client.Previous)
 		case "q", "ctrl+c", "esc":
 			return m, tea.Quit
 		}
@@ -72,6 +78,18 @@ func playPause(c *api.Client) tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := c.PlayPause(ctx); err != nil {
+			return statusErrMsg{err}
+		}
+		return nil
+	}
+}
+
+// skip issues a skip request (next/previous) on the daemon.
+func skip(c *api.Client, fn func(context.Context) error) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := fn(ctx); err != nil {
 			return statusErrMsg{err}
 		}
 		return nil

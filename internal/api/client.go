@@ -45,7 +45,22 @@ func (c *Client) Status(ctx context.Context) (*Status, error) {
 
 // PlayPause toggles playback via POST /player/playpause.
 func (c *Client) PlayPause(ctx context.Context) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/player/playpause", nil)
+	return c.post(ctx, "/player/playpause")
+}
+
+// Next skips to the next track via POST /player/next.
+func (c *Client) Next(ctx context.Context) error {
+	return c.post(ctx, "/player/next")
+}
+
+// Previous skips back to the previous track via POST /player/previous.
+func (c *Client) Previous(ctx context.Context) error {
+	return c.post(ctx, "/player/prev")
+}
+
+// post issues an empty-body POST and treats any status >= 300 as an error.
+func (c *Client) post(ctx context.Context, path string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, nil)
 	if err != nil {
 		return err
 	}
@@ -55,7 +70,7 @@ func (c *Client) PlayPause(ctx context.Context) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("POST /player/playpause: %s", resp.Status)
+		return fmt.Errorf("POST %s: %s", path, resp.Status)
 	}
 	return nil
 }

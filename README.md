@@ -97,6 +97,7 @@ amd64/arm64) built by CI on every `v*` tag.
 | Key | Action |
 |-----|--------|
 | `space` | play/pause |
+| `n`, `N` | next / previous track |
 | `q`, `esc`, `ctrl+c` | quit |
 
 `space` maps to the daemon's `POST /player/playpause`; the UI flips
