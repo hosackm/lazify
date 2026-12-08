@@ -64,9 +64,13 @@ The repo doubles as a Neovim plugin. With [lazy.nvim](https://github.com/folke/l
 
 ```lua
 {
-  dir = "~/code/go/src/github.com/hosackm/lazify",
+  "hosackm/lazify",
   cmd = { "Lazify", "LazifyClose" },
-  build = "go build -o bin/lazify ./cmd/player",
+  -- Downloads the prebuilt binary for your platform from GitHub
+  -- Releases; falls back to `go build` if the download fails.
+  build = function(plugin)
+    loadfile(plugin.dir .. "/lua/lazify/install.lua")().install(plugin.dir)
+  end,
   keys = { { "<leader>p", "<cmd>Lazify<cr>", desc = "Spotify player" } },
   opts = {},
   config = function(_, opts)
@@ -75,11 +79,14 @@ The repo doubles as a Neovim plugin. With [lazy.nvim](https://github.com/folke/l
 }
 ```
 
+Releases contain `lazify-{goos}-{goarch}` binaries (darwin/linux ×
+amd64/arm64) built by CI on every `v*` tag.
+
 - `:Lazify` toggles a floating terminal running the TUI; `q` (in terminal
   mode) or `:LazifyClose` closes it. Any other way of closing the window
   also tears the job down (a `WinClosed` autocmd handles it).
-- `build` compiles the binary to `bin/lazify` inside the repo; the plugin
-  prefers that binary and falls back to `lazify` on `$PATH`.
+- `build` downloads the release binary to `bin/lazify` inside the plugin;
+  the plugin prefers that binary and falls back to `lazify` on `$PATH`.
 - `opts` accepts `{ binary = ..., env = { LAZIFY_URL = ... } }`.
 - Closing the window signals the job; lazify catches
   `SIGHUP`/`SIGTERM`/`SIGINT`, exits cleanly and restores the terminal —
