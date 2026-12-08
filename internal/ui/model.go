@@ -1,0 +1,116 @@
+package ui
+
+import (
+	"context"
+	"image"
+	"time"
+
+	"github.com/charmbracelet/bubbletea"
+	"github.com/hosackm/lazify/internal/api"
+	"github.com/hosackm/lazify/internal/player"
+)
+
+// Messages delivered to the model.
+
+type statusMsg struct{ status *api.Status }
+
+type statusErrMsg struct{ err error }
+
+type eventMsg struct{ event api.Event }
+
+type reconnectedMsg struct{}
+
+type eventsClosedMsg struct{}
+
+type tickMsg time.Time
+
+type artworkMsg struct {
+	url string
+	img image.Image
+	err error
+}
+
+// Model is the Bubble Tea model. It holds the player state plus everything
+// needed to render and refresh it.
+type Model struct {
+	st player.State
+
+	client *api.Client
+	events <-chan api.Event
+	reconn <-chan struct{}
+
+	// Events that arrive before the first status snapshot. They are held
+	// back so the snapshot is always applied first (see the plan's
+	// startup sequence).
+	pending []api.Event
+	synced  bool
+
+	width, height int
+
+	artCache   map[string]image.Image
+	artLoading string // URL currently being fetched, "" when idle
+	artErr     string // last artwork error, shown in the placeholder
+	noArtwork  bool
+}
+
+// NewModel builds the initial model. Events are delivered through the given
+// channels, which are owned by the events manager started before the
+// program runs.
+func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{}, noArtwork bool) Model {
+	return Model{
+		client:    client,
+		events:    events,
+		reconn:    reconn,
+		artCache:  map[string]image.Image{},
+		noArtwork: noArtwork,
+	}
+}
+
+// Init subscribes to the ticker and the event stream and fetches the
+// initial status snapshot.
+func (m Model) Init() tea.Cmd {
+	return tea.Batch(
+		fetchStatus(m.client),
+		waitForEvent(m.events),
+		waitForReconnect(m.reconn),
+		tick(),
+	)
+}
+
+func tick() tea.Cmd {
+	return tea.Tick(250*time.Millisecond, func(t time.Time) tea.Msg {
+		return tickMsg(t)
+	})
+}
+
+func fetchStatus(c *api.Client) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		st, err := c.Status(ctx)
+		if err != nil {
+			return statusErrMsg{err}
+		}
+		return statusMsg{st}
+	}
+}
+
+func waitForEvent(events <-chan api.Event) tea.Cmd {
+	return func() tea.Msg {
+		ev, ok := <-events
+		if !ok {
+			return eventsClosedMsg{}
+		}
+		return eventMsg{ev}
+	}
+}
+
+func waitForReconnect(reconn <-chan struct{}) tea.Cmd {
+	if reconn == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		<-reconn
+		return reconnectedMsg{}
+	}
+}

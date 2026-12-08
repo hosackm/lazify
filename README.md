@@ -1,0 +1,99 @@
+# lazify
+
+A read-only Spotify player TUI for [go-librespot](https://github.com/devgianlu/go-librespot),
+implemented as a prototype of `plan/plan.md`. It is a **client** of the
+daemon — closing the TUI never interrupts playback.
+
+```
+┌──────────────────────────────────────────┐
+│           [ album artwork ]              │
+│           Track Title                    │
+│           Artist — Album                 │
+│                                          │
+│    1:24  ━━━━━━━━━━●━━━━━━━━  4:12       │
+│              ▶ PLAYING                   │
+└──────────────────────────────────────────┘
+```
+
+## Build & run
+
+```sh
+go build -o lazify ./cmd/player
+./lazify                       # assumes go-librespot on http://localhost:3678
+LAZIFY_URL=http://host:3678 ./lazify
+./lazify -no-artwork
+```
+
+Optional: `LAZIFY_TOKEN` / `-token` for daemons with an auth token.
+
+## Architecture
+
+- `internal/api` — HTTP client (`GET /status`) and the `/events` WebSocket
+  subscription with automatic reconnect.
+- `internal/player` — playback state and the position-anchor clock
+  (`Position` + `LastPositionUpdate`, displayed position derived, never
+  incremented in place). Fully unit-tested.
+- `internal/ui` — the Bubble Tea model, update loop, view and artwork
+  rendering.
+
+Startup follows the plan: the WebSocket is established **before** the
+initial `GET /status`, and events that arrive before the snapshot are
+queued so no transition is lost. On `playing`/`paused` the client
+resynchronizes via `/status` because those events carry no precise
+position; `seek`/`metadata` update the anchor directly. The 250 ms ticker
+only redraws — it never makes requests.
+
+## Artwork note (deviation from plan.md)
+
+plan.md targets the Kitty graphics protocol. This prototype renders
+artwork as truecolor upper-half blocks instead, for two reasons:
+
+1. Neovim's `:terminal` (an explicit target for this tool) does **not**
+   support the Kitty graphics protocol.
+2. Embedding the large base64 payload of a Kitty APC sequence inside a
+   Bubble Tea frame breaks terminal line-wrapping; doing it properly needs
+   a custom renderer.
+
+The half-block renderer works in Ghostty, Kitty, iTerm2, Alacritty and
+Neovim alike. Images are fetched/decoded off the update loop and cached
+by URL; a placeholder is shown while loading or when artwork is missing.
+
+## Neovim integration
+
+The repo doubles as a Neovim plugin. With [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{
+  dir = "~/code/go/src/github.com/hosackm/lazify",
+  cmd = { "Lazify", "LazifyClose" },
+  build = "go build -o bin/lazify ./cmd/player",
+  keys = { { "<leader>p", "<cmd>Lazify<cr>", desc = "Spotify player" } },
+  opts = {},
+  config = function(_, opts)
+    require("lazify").setup(opts)
+  end,
+}
+```
+
+- `:Lazify` toggles a floating terminal running the TUI; `q` (in terminal
+  mode) or `:LazifyClose` closes it. Any other way of closing the window
+  also tears the job down (a `WinClosed` autocmd handles it).
+- `build` compiles the binary to `bin/lazify` inside the repo; the plugin
+  prefers that binary and falls back to `lazify` on `$PATH`.
+- `opts` accepts `{ binary = ..., env = { LAZIFY_URL = ... } }`.
+- Closing the window signals the job; lazify catches
+  `SIGHUP`/`SIGTERM`/`SIGINT`, exits cleanly and restores the terminal —
+  go-librespot keeps playing untouched.
+
+### Keys inside the TUI
+
+| Key | Action |
+|-----|--------|
+| `space` | play/pause |
+| `q`, `esc`, `ctrl+c` | quit |
+
+`space` maps to the daemon's `POST /player/playpause`; the UI flips
+optimistically and the daemon's `playing`/`paused` event corrects it.
+Note `q` closes the TUI — if you want `q` free for the TUI's own use,
+remove the buffer mapping in `lua/lazify/init.lua` (it is marked with a
+comment).
