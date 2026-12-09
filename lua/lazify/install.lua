@@ -75,9 +75,11 @@ function M.has_binary_magic(path, goos)
   end
   if goos == "darwin" then
     -- Mach-O 64-bit little endian, or the universal (fat) wrapper.
-    return data == "\xcf\xfa\xed\xfe" or data == "\xca\xfe\xba\xbe"
+    local macho64 = string.char(0xcf, 0xfa, 0xed, 0xfe)
+    local fat = string.char(0xca, 0xfe, 0xba, 0xbe)
+    return data == macho64 or data == fat
   end
-  return data:sub(1, 4) == "\027ELF" -- ELF
+  return data:sub(1, 4) == string.char(0x7f) .. "ELF"
 end
 
 --- Downloads the release asset for this platform. Returns true, or false plus
