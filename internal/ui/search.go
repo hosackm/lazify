@@ -36,7 +36,7 @@ const (
 	modCount
 )
 
-var modalityLabels = [modCount]string{"tracks", "albums", "artists", "playlists"}
+var modalityLabels = [modCount]string{"Tracks", "Albums", "Artists", "Playlists"}
 
 // Messages for the search pane.
 
@@ -226,7 +226,7 @@ func (m Model) searchView() string {
 	}
 
 	// Input line with an accent-colored block cursor.
-	input := lipgloss.NewStyle().Foreground(theme.Text).Render("search: "+string(s.query)) +
+	input := lipgloss.NewStyle().Foreground(theme.Text).Render("Search: "+string(s.query)) +
 		lipgloss.NewStyle().Foreground(theme.Accent).Render("█")
 
 	// Modality tabs. The active one is highlighted in the accent color.
