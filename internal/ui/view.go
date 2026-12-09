@@ -6,17 +6,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-)
-
-// ANSI palette used across the view.
-var (
-	colorAccent  = lipgloss.Color("219") // warm pink
-	colorDim     = lipgloss.Color("241")
-	colorText    = lipgloss.Color("252")
-	colorOk      = lipgloss.Color("46")
-	colorWarn    = lipgloss.Color("214")
-	colorErr     = lipgloss.Color("196")
-	colorBoxEdge = lipgloss.Color("238")
+	"github.com/mattn/go-runewidth"
 )
 
 // halfBlock is the upper half block character used for the artwork:
@@ -74,7 +64,7 @@ func placeholderArtwork(cellCols, cellRows int, label string) string {
 		}
 		rows[start] = string(runes)
 	}
-	style := lipgloss.NewStyle().Foreground(colorDim)
+	style := lipgloss.NewStyle().Foreground(theme.Dim)
 	boxed := []string{
 		strings.Repeat("─", cellCols+2),
 	}
@@ -117,10 +107,24 @@ func progressBar(pos, dur int64, width int) string {
 		filled = width - 1
 	}
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Foreground(colorAccent).Render(strings.Repeat("━", filled)))
-	b.WriteString(lipgloss.NewStyle().Foreground(colorAccent).Render("●"))
-	b.WriteString(lipgloss.NewStyle().Foreground(colorDim).Render(strings.Repeat("━", width-filled)))
+	b.WriteString(lipgloss.NewStyle().Foreground(theme.Accent).Render(strings.Repeat("━", filled)))
+	b.WriteString(lipgloss.NewStyle().Foreground(theme.Accent).Render("●"))
+	b.WriteString(lipgloss.NewStyle().Foreground(theme.Dim).Render(strings.Repeat("━", width-filled)))
 	return b.String()
+}
+
+// hintLine renders a hint bar where keys are visually distinct from
+// their descriptions: keys in bold accent, descriptions in dim, pairs
+// separated by dim dots. hintLine("tab", "search type", ...) →
+// "tab search type · ..." with the contrast you'd expect.
+func hintLine(pairs ...[2]string) string {
+	keyStyle := lipgloss.NewStyle().Foreground(theme.Accent).Bold(true)
+	descStyle := lipgloss.NewStyle().Foreground(theme.Dim)
+	parts := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		parts = append(parts, keyStyle.Render(p[0])+" "+descStyle.Render(p[1]))
+	}
+	return strings.Join(parts, descStyle.Render(" · "))
 }
 
 // statusLine renders PLAYING / PAUSED / STOPPED plus any error text.
@@ -129,15 +133,15 @@ func statusLine(m *Model) string {
 	var style lipgloss.Color
 	switch {
 	case m.st.Error != "":
-		return lipgloss.NewStyle().Foreground(colorErr).Render("ERROR: " + m.st.Error)
+		return lipgloss.NewStyle().Foreground(theme.Err).Render("ERROR: " + m.st.Error)
 	case m.st.IsPlaying:
-		label, style = "▶ PLAYING", colorOk
+		label, style = "▶ PLAYING", theme.Ok
 	case m.st.IsPaused:
-		label, style = "⏸ PAUSED", colorWarn
+		label, style = "⏸ PAUSED", theme.Warn
 	case m.st.IsStopped:
-		label, style = "⏹ STOPPED", colorDim
+		label, style = "⏹ STOPPED", theme.Dim
 	default:
-		label, style = "IDLE", colorDim
+		label, style = "IDLE", theme.Dim
 	}
 	return lipgloss.NewStyle().Foreground(style).Bold(true).Render(label)
 }
@@ -148,8 +152,8 @@ func (m Model) View() string {
 		return "loading…"
 	}
 
-	title := lipgloss.NewStyle().Foreground(colorText).Bold(true)
-	artist := lipgloss.NewStyle().Foreground(colorDim)
+	title := lipgloss.NewStyle().Foreground(theme.Text).Bold(true)
+	artist := lipgloss.NewStyle().Foreground(theme.Dim)
 
 	// Decide the artwork box from the terminal size.
 	chromeRows := 8 // title, artist, gap, bar, status, hint, margins
@@ -205,18 +209,137 @@ func (m Model) View() string {
 	if m.st.Duration > 0 {
 		bar := progressBar(m.st.DisplayedPosition(timeNow()), m.st.Duration, min(44, m.width-16))
 		line := fmt.Sprintf("%s  %s  %s",
-			lipgloss.NewStyle().Foreground(colorDim).Render(formatTime(m.st.DisplayedPosition(timeNow()))),
+			lipgloss.NewStyle().Foreground(theme.Dim).Render(formatTime(m.st.DisplayedPosition(timeNow()))),
 			bar,
-			lipgloss.NewStyle().Foreground(colorDim).Render(formatTime(m.st.Duration)),
+			lipgloss.NewStyle().Foreground(theme.Dim).Render(formatTime(m.st.Duration)),
 		)
 		body = append(body, "", line)
 	}
 	body = append(body, "", statusLine(&m))
-	hint := lipgloss.NewStyle().Foreground(colorDim).Render("space play/pause · q quit")
+	hint := hintLine([2]string{"space", "play/pause"}, [2]string{"/", "search"}, [2]string{"q", "quit"})
 	body = append(body, "", hint)
 
-	return lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
+	base := lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
 		lipgloss.JoinVertical(lipgloss.Center, body...))
+
+	// Float the active pane's box over the player. Covering the artwork
+	// while navigating is fine; the player view is fully re-rendered
+	// underneath.
+	if len(m.panes) > 1 {
+		var box string
+		switch m.panes[len(m.panes)-1] {
+		case paneSearch:
+			box = m.searchView()
+		case paneList:
+			box = m.listView()
+		default:
+			box = ""
+		}
+		if box != "" {
+			return overlay(base, box, centerRow(m.height, box), centerCol(m.width, box))
+		}
+	}
+	return base
+}
+
+// centerRow returns the row that vertically centers a rendered block of
+// the given number of lines in a screen of height h.
+func centerRow(h int, block string) int {
+	n := strings.Count(block, "\n") + 1
+	r := (h - n) / 2
+	if r < 0 {
+		return 0
+	}
+	return r
+}
+
+// centerCol returns the column that horizontally centers a rendered
+// block (ANSI-aware width) in a screen of width w.
+func centerCol(w int, block string) int {
+	bw := lipgloss.Width(block)
+	c := (w - bw) / 2
+	if c < 0 {
+		return 0
+	}
+	return c
+}
+
+// overlay splices a box into a rendered screen at the given row and
+// visible column, ANSI-aware: escape sequences do not count toward the
+// column math. Lines that the box covers keep their leading content;
+// trailing content that survives the splice still carries its own color
+// codes (the view emits per-segment resets, and artwork cells are
+// self-colored), so at the top of the screen — where this box lives —
+// the splice lands on plain margin space.
+func overlay(base, box string, row, col int) string {
+	baseLines := strings.Split(base, "\n")
+	boxLines := strings.Split(box, "\n")
+	for i, bl := range boxLines {
+		target := row + i
+		if target >= len(baseLines) {
+			baseLines = append(baseLines, strings.Repeat(" ", col)+bl)
+			continue
+		}
+		baseLines[target] = spliceLine(baseLines[target], bl, col)
+	}
+	return strings.Join(baseLines, "\n")
+}
+
+// spliceLine replaces the region of line starting at visible column col
+// with ins, leaving everything before col and after col+width(ins) intact.
+func spliceLine(line, ins string, col int) string {
+	var pre, post strings.Builder
+	vis := 0
+	inEsc := false
+
+	// Everything before the target column, escape codes preserved.
+	r := []rune(line)
+	i := 0
+	for ; i < len(r) && vis < col; i++ {
+		if inEsc {
+			pre.WriteRune(r[i])
+			if r[i] == 'm' {
+				inEsc = false
+			}
+			continue
+		}
+		if r[i] == 0x1b {
+			inEsc = true
+			pre.WriteRune(r[i])
+			continue
+		}
+		pre.WriteRune(r[i])
+		vis += runewidth.RuneWidth(r[i])
+	}
+	// Pad if the line is shorter than the target column.
+	for ; vis < col; vis++ {
+		pre.WriteRune(' ')
+	}
+
+	// Skip the covered region (runes and their escape codes are dropped).
+	covered := col + runewidth.StringWidth(ins)
+	for ; i < len(r) && vis < covered; i++ {
+		if inEsc {
+			if r[i] == 'm' {
+				inEsc = false
+			}
+			continue
+		}
+		if r[i] == 0x1b {
+			inEsc = true
+			continue
+		}
+		vis += runewidth.RuneWidth(r[i])
+	}
+	// Escape code still open? Close it out.
+	if inEsc {
+		post.WriteString("\x1b[0m")
+	}
+
+	// The remainder keeps whatever escape codes it carries.
+	post.WriteString(string(r[i:]))
+
+	return pre.String() + ins + "\x1b[0m" + post.String()
 }
 
 func min(a, b int) int {

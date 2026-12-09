@@ -39,6 +39,24 @@ type Model struct {
 	events <-chan api.Event
 	reconn <-chan struct{}
 
+	// Pane history. The last element is the active pane; esc pops back
+	// to the previous context (search → player). Currently the stack
+	// only ever holds panePlayer at the bottom with paneSearch on top,
+	// but it is a stack so deeper nesting can be added later.
+	panes []pane
+
+	// State of the search pane.
+	search searchState
+
+	// Stack of drilled-down context listings (album/playlist/artist
+	// tracks), parallel to the paneList entries in panes. Nested drilling
+	// (artist → album → tracks) pushes multiple entries.
+	lists []listState
+
+	// Global sequence for context fetches; each listState records the
+	// seq it was opened with so stale responses are dropped.
+	listSeq int
+
 	// Events that arrive before the first status snapshot. They are held
 	// back so the snapshot is always applied first (see the plan's
 	// startup sequence).
@@ -61,6 +79,7 @@ func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{
 		client:    client,
 		events:    events,
 		reconn:    reconn,
+		panes:     []pane{panePlayer},
 		artCache:  map[string]image.Image{},
 		noArtwork: noArtwork,
 	}

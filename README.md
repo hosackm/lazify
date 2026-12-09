@@ -60,7 +60,8 @@ by URL; a placeholder is shown while loading or when artwork is missing.
 
 ## Neovim integration
 
-The repo doubles as a Neovim plugin. With [lazy.nvim](https://github.com/folke/lazy.nvim):
+The repo doubles as a Neovim plugin (`plugin/lazify.lua` + `lua/lazify/`).
+With [lazy.nvim](https://github.com/folke/lazy.nvim):
 
 ```lua
 {
@@ -87,7 +88,13 @@ amd64/arm64) built by CI on every `v*` tag.
   also tears the job down (a `WinClosed` autocmd handles it).
 - `build` downloads the release binary to `bin/lazify` inside the plugin;
   the plugin prefers that binary and falls back to `lazify` on `$PATH`.
-- `opts` accepts `{ binary = ..., env = { LAZIFY_URL = ... } }`.
+- `opts` accepts `{ binary = ..., env = { LAZIFY_URL = ... }, theme = ... }`.
+- **Theme passthrough**: on launch the plugin reads the active colorscheme
+  (Normal, Comment, Special, Diagnostic*, FloatBorder) and exports it as
+  `LAZIFY_THEME_*` environment variables; the TUI uses those colors so it
+  matches Neovim. Re-map groups with `opts.theme` (role → group name or
+  ordered fallback list), or export `LAZIFY_THEME_*` yourself when running
+  the binary outside Neovim — unset variables keep the built-in palette.
 - Closing the window signals the job; lazify catches
   `SIGHUP`/`SIGTERM`/`SIGINT`, exits cleanly and restores the terminal —
   go-librespot keeps playing untouched.
@@ -98,7 +105,11 @@ amd64/arm64) built by CI on every `v*` tag.
 |-----|--------|
 | `space` | play/pause |
 | `n`, `N` | next / previous track |
-| `q`, `esc`, `ctrl+c` | quit |
+| `/` | search (tracks, albums, artists, playlists — `tab` cycles) |
+| `enter` | in search: play tracks, or drill into albums/artists/playlists |
+| `enter` | in a listing: play the track *within its context* — the album or playlist keeps playing after it |
+| `esc` | pop the pane stack (listing → search → player) |
+| `q`, `esc`, `ctrl+c` | quit (player pane) |
 
 `space` maps to the daemon's `POST /player/playpause`; the UI flips
 optimistically and the daemon's `playing`/`paused` event corrects it.

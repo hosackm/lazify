@@ -38,6 +38,11 @@ func main() {
 }
 
 func run(base, token string, noArtwork bool) error {
+	// Colorscheme passthrough: the Neovim plugin exports LAZIFY_THEME_*
+	// built from the active colorscheme; a bare terminal run keeps the
+	// default palette.
+	ui.SetTheme(ui.ThemeFromEnv())
+
 	// Catch every signal a terminal host may send us: Ctrl-C inside a
 	// normal terminal (SIGINT), :q / bdelete in Neovim (SIGHUP), or an
 	// external kill (SIGTERM). Cancelling the context makes the Bubble Tea
