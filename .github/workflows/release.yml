@@ -25,9 +25,22 @@ jobs:
           go-version-file: go.mod
 
       - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
         run: |
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
             -o "lazify-${{ matrix.goos }}-${{ matrix.goarch }}" ./cmd/player
+
+      # Guards against a missing GOOS/GOARCH: every asset would silently be
+      # the runner's native linux/amd64 binary.
+      - name: Verify binary format
+        run: |
+          bin="lazify-${{ matrix.goos }}-${{ matrix.goarch }}"
+          case "${{ matrix.goos }}" in
+            darwin) file "$bin" | grep -q "Mach-O" ;;
+            linux) file "$bin" | grep -q "ELF" ;;
+          esac
 
       - name: Attach to release
         uses: softprops/action-gh-release@v2

@@ -1,0 +1,3 @@
+-- BYTECODE -- null:0-1
+0001    RET0     0   1
+

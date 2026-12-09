@@ -1,2 +1,4 @@
-bin/
-lazify
+/bin/
+# Binary produced by `go build -o lazify ./cmd/player` at the repo root.
+# Anchored: a bare `lazify` would also ignore the lua/lazify/ plugin source.
+/lazify
