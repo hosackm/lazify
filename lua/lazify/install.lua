@@ -68,7 +68,7 @@ function M.has_binary_magic(path, goos)
   if not fd then
     return false
   end
-  local _, data = vim.uv.fs_read(fd, 4, 0)
+  local data = vim.uv.fs_read(fd, 4, 0) -- returns data, err
   vim.uv.fs_close(fd)
   if type(data) ~= "string" then
     return false
