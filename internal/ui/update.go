@@ -6,7 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/charmbracelet/bubbletea"
+	"charm.land/bubbletea/v2"
 	"github.com/hosackm/lazify/internal/api"
 )
 
@@ -113,7 +113,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if len(m.panes) > 0 {
 			switch m.panes[len(m.panes)-1] {
 			case paneList:
@@ -123,7 +123,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		switch msg.String() {
-		case " ":
+		case " ", "space":
 			// Optimistically flip the playing state so the UI reacts
 			// immediately; the daemon's playing/paused event (and the
 			// status refresh) corrects it moments later.
@@ -195,7 +195,8 @@ func checkResize(curW, curH int) tea.Cmd {
 			return nil
 		}
 		m := resizeMsg{width: w, height: h}
-		return tea.Batch(tea.WindowSize(), func() tea.Msg { return m })
+		return tea.Batch(func() tea.Msg { return tea.RequestWindowSize() },
+			func() tea.Msg { return m })
 	}
 }
 

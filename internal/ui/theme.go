@@ -1,9 +1,10 @@
 package ui
 
 import (
+	"image/color"
 	"os"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/lipgloss/v2"
 )
 
 // Theme holds every color the UI uses. Rendering reads the active theme
@@ -15,16 +16,16 @@ import (
 // Values may be ANSI 0–255 ("249") or hex ("#c0c0c0").
 type Theme struct {
 	// Text is the primary foreground color (track titles, the query).
-	Text lipgloss.Color
+	Text color.Color
 	// Dim is secondary text (artists, hints, timestamps). Keep it light
 	// enough to read on dark terminals.
-	Dim lipgloss.Color
+	Dim color.Color
 	// Accent drives the progress bar.
-	Accent lipgloss.Color
+	Accent color.Color
 	// State colors for the status line.
-	Ok, Warn, Err lipgloss.Color
+	Ok, Warn, Err color.Color
 	// BoxEdge draws borders (artwork placeholder, search box).
-	BoxEdge lipgloss.Color
+	BoxEdge color.Color
 }
 
 // DefaultTheme is the shipped palette. The grays sit deliberately light:
@@ -51,7 +52,7 @@ func SetTheme(t Theme) { theme = t }
 // or ANSI 0–255 ("249").
 func ThemeFromEnv() Theme {
 	t := DefaultTheme
-	apply := func(env string, dst *lipgloss.Color) {
+	apply := func(env string, dst *color.Color) {
 		if v := os.Getenv(env); v != "" {
 			*dst = lipgloss.Color(v)
 		}

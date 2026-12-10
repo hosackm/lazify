@@ -5,7 +5,7 @@ import (
 	"image"
 	"time"
 
-	"github.com/charmbracelet/bubbletea"
+	"charm.land/bubbletea/v2"
 	"github.com/hosackm/lazify/internal/api"
 	"github.com/hosackm/lazify/internal/artwork"
 	"github.com/hosackm/lazify/internal/player"

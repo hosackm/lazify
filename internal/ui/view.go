@@ -3,9 +3,11 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -130,7 +132,7 @@ func hintLine(pairs ...[2]string) string {
 // statusLine renders PLAYING / PAUSED / STOPPED plus any error text.
 func statusLine(m *Model) string {
 	var label string
-	var style lipgloss.Color
+	var style color.Color
 	switch {
 	case m.st.Error != "":
 		return lipgloss.NewStyle().Foreground(theme.Err).Render("ERROR: " + m.st.Error)
@@ -147,9 +149,9 @@ func statusLine(m *Model) string {
 }
 
 // View renders the whole player screen.
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	if m.width == 0 || m.height == 0 {
-		return "loading…"
+		return tea.NewView("loading…")
 	}
 
 	title := lipgloss.NewStyle().Foreground(theme.Text).Bold(true)
@@ -225,6 +227,7 @@ func (m Model) View() string {
 	// Float the active pane's box over the player. Covering the artwork
 	// while navigating is fine; the player view is fully re-rendered
 	// underneath.
+	content := base
 	if len(m.panes) > 1 {
 		var box string
 		switch m.panes[len(m.panes)-1] {
@@ -236,10 +239,12 @@ func (m Model) View() string {
 			box = ""
 		}
 		if box != "" {
-			return overlay(base, box, centerRow(m.height, box), centerCol(m.width, box))
+			content = overlay(base, box, centerRow(m.height, box), centerCol(m.width, box))
 		}
 	}
-	return base
+	v := tea.NewView(content)
+	v.AltScreen = true
+	return v
 }
 
 // centerRow returns the row that vertically centers a rendered block of

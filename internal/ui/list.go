@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/hosackm/lazify/internal/api"
 )
 
@@ -75,7 +75,7 @@ func (s *listState) playable(i int) bool {
 }
 
 // updateList handles keys while a context listing is on top.
-func (m Model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateList(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	l := m.topList()
 	if l == nil {
 		return m, nil

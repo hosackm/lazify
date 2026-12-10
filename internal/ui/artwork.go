@@ -9,7 +9,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/charmbracelet/bubbletea"
+	"charm.land/bubbletea/v2"
 	"github.com/hosackm/lazify/internal/api"
 	"github.com/hosackm/lazify/internal/artwork"
 	"golang.org/x/image/draw"

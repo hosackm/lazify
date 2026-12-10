@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/charmbracelet/bubbletea"
+	"charm.land/bubbletea/v2"
 	"github.com/hosackm/lazify/internal/api"
 )
 
@@ -33,13 +33,13 @@ func searchModelWith(s *api.Suggestions) Model {
 
 func pressOnSearch(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 	t.Helper()
-	nm, cmd := m.updateSearch(tea.KeyMsg{Type: tea.KeyEnter})
+	nm, cmd := m.updateSearch(tea.KeyPressMsg{Code: tea.KeyEnter})
 	return asModel(t, nm, cmd), cmd
 }
 
 func pressOnList(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 	t.Helper()
-	nm, cmd := m.updateList(tea.KeyMsg{Type: tea.KeyEnter})
+	nm, cmd := m.updateList(tea.KeyPressMsg{Code: tea.KeyEnter})
 	return asModel(t, nm, cmd), cmd
 }
 
@@ -98,7 +98,7 @@ func TestEscPopsListBackToSearch(t *testing.T) {
 	m.search.mod = modAlbums
 	m, _ = pressOnSearch(t, m, "enter")
 
-	nm, _ := m.updateList(tea.KeyMsg{Type: tea.KeyEsc})
+	nm, _ := m.updateList(tea.KeyPressMsg{Code: tea.KeyEsc})
 	gm := asModel(t, nm, nil)
 	if topPane(gm) != paneSearch {
 		t.Fatalf("esc from listing: want paneSearch on top, panes=%v", gm.panes)
@@ -197,7 +197,7 @@ func TestArtistListHasSectionsAndFetchesAlbums(t *testing.T) {
 
 	// Tab cycles to the albums section, enter on an album drills deeper:
 	// a second list pane is pushed with the album's context.
-	nm, _ = gm.updateList(tea.KeyMsg{Type: tea.KeyTab})
+	nm, _ = gm.updateList(tea.KeyPressMsg{Code: tea.KeyTab})
 	gm = asModel(t, nm, nil)
 	if gm.lists[0].section != secAlbums {
 		t.Fatalf("tab did not switch to albums section: %d", gm.lists[0].section)
@@ -219,7 +219,7 @@ func TestArtistListHasSectionsAndFetchesAlbums(t *testing.T) {
 	}
 
 	// Esc pops back to the artist listing.
-	nm, _ = gm2.updateList(tea.KeyMsg{Type: tea.KeyEsc})
+	nm, _ = gm2.updateList(tea.KeyPressMsg{Code: tea.KeyEsc})
 	gm3 := asModel(t, nm, nil)
 	if topPane(gm3) != paneList || len(gm3.lists) != 1 || !gm3.lists[0].isArtist() {
 		t.Fatalf("esc from nested list: panes=%v lists=%d", gm3.panes, len(gm3.lists))

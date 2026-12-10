@@ -7,8 +7,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/hosackm/lazify/internal/api"
 	"github.com/mattn/go-runewidth"
 )
@@ -107,7 +107,7 @@ func (s *searchState) selectedURI() string {
 }
 
 // updateSearch handles keys while the search pane is on top.
-func (m Model) updateSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+func (m Model) updateSearch(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	s := &m.search
 
 	switch msg.String() {
@@ -168,9 +168,9 @@ func (m Model) updateSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	// Printable input goes into the query.
-	if len(msg.Runes) > 0 {
+	if msg.Text != "" {
 		added := false
-		for _, r := range msg.Runes {
+		for _, r := range msg.Text {
 			if unicode.IsPrint(r) {
 				s.query = append(s.query, r)
 				added = true
