@@ -15,10 +15,11 @@ import (
 	"golang.org/x/image/draw"
 )
 
-// maxCachedArtwork bounds the decoded images kept in memory. A decoded
-// cover costs 0.6–1.6 MB; beyond the limit the least recently displayed
-// ones are dropped and re-decoded from the disk cache when needed again.
-const maxCachedArtwork = 16
+// DefaultCachedArtwork bounds the decoded images kept in memory when the
+// configuration does not say otherwise. A decoded cover costs 0.6–1.6 MB;
+// beyond the limit the least recently displayed ones are dropped and
+// re-decoded from the disk cache when needed again.
+const DefaultCachedArtwork = 16
 
 // maxImageBytes caps how much a single cover download may read.
 const maxImageBytes = 8 << 20
@@ -99,7 +100,7 @@ func (m *Model) setArtwork(msg artworkMsg) {
 func (m *Model) cacheArtwork(url string, img image.Image) {
 	m.artWork[url] = img
 	m.touchArtwork(url)
-	for len(m.artOrder) > maxCachedArtwork {
+	for len(m.artOrder) > m.maxCachedArtwork {
 		oldest := m.artOrder[0]
 		m.artOrder = m.artOrder[1:]
 		if oldest != m.st.ArtworkURL {

@@ -26,6 +26,36 @@ LAZIFY_URL=http://host:3678 ./lazify
 
 Optional: `LAZIFY_TOKEN` / `-token` for daemons with an auth token.
 
+## Configuration
+
+`~/.config/lazify/config.yml` (or `$XDG_CONFIG_HOME/lazify/config.yml`, or
+`$LAZIFY_CONFIG`) mirrors the environment variables. Precedence:
+**flags > environment > config file > defaults**.
+
+```yaml
+# go-librespot web API (same as LAZIFY_URL / LAZIFY_TOKEN)
+url: http://localhost:3678
+# token: secret
+
+cache:
+  dir: ~/.cache/lazify/artwork   # same as LAZIFY_CACHE_DIR
+  size: 100MB                    # eviction limit; 0 disables. LAZIFY_CACHE_SIZE
+  images: 16                     # decoded covers kept in memory
+
+theme:                           # same as LAZIFY_THEME_* (which win)
+  text: "253"                    # hex ("#cdd6f4") or ANSI 0-255 ("253")
+  dim: "250"
+  accent: "219"
+  ok: "46"
+  warn: "214"
+  err: "196"
+  box_edge: "243"
+```
+
+Theme roles: `text` (titles, the search query), `dim` (secondary text),
+`accent` (progress bar, hint keys, image-protocol selection), `ok`/`warn`/
+`err` (playback state), `box_edge` (borders).
+
 ## Architecture
 
 - `internal/api` — HTTP client (`GET /status`) and the `/events` WebSocket

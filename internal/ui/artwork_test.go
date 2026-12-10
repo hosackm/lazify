@@ -102,9 +102,9 @@ func TestLoadArtworkNoCache(t *testing.T) {
 // least recently displayed covers beyond maxCachedArtwork, never the one
 // on screen.
 func TestArtworkMemoryCacheBounded(t *testing.T) {
-	m := NewModel(nil, nil, nil, nil, false)
+	m := NewModel(nil, nil, nil, nil, false, 16)
 	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
-	urls := make([]string, maxCachedArtwork+5)
+	urls := make([]string, m.maxCachedArtwork+5)
 	for i := range urls {
 		urls[i] = string(rune('a'+i)) + "cover"
 	}
@@ -112,14 +112,14 @@ func TestArtworkMemoryCacheBounded(t *testing.T) {
 		m.st.AlbumCoverURL = u
 		m.setArtwork(artworkMsg{url: u, img: img})
 	}
-	if len(m.artWork) > maxCachedArtwork {
-		t.Fatalf("memory cache holds %d images, want at most %d", len(m.artWork), maxCachedArtwork)
+	if len(m.artWork) > m.maxCachedArtwork {
+		t.Fatalf("memory cache holds %d images, want at most %d", len(m.artWork), m.maxCachedArtwork)
 	}
 	if m.artworkImage() == nil {
 		t.Fatal("the cover on screen was evicted")
 	}
 	// The most recent entries are still there, the oldest are gone.
-	for _, u := range urls[len(urls)-maxCachedArtwork:] {
+	for _, u := range urls[len(urls)-m.maxCachedArtwork:] {
 		if _, ok := m.artWork[u]; !ok {
 			t.Fatalf("recent cover %q evicted", u)
 		}
@@ -132,7 +132,7 @@ func TestArtworkMemoryCacheBounded(t *testing.T) {
 // TestSyncArtworkMemoryHit verifies a known cover switches instantly
 // without scheduling a fetch.
 func TestSyncArtworkMemoryHit(t *testing.T) {
-	m := NewModel(nil, nil, nil, nil, false)
+	m := NewModel(nil, nil, nil, nil, false, 16)
 	img := image.NewRGBA(image.Rect(0, 0, 1, 1))
 	m.st.AlbumCoverURL = "u1"
 	m.cacheArtwork("u1", img)

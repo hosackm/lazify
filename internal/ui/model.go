@@ -77,20 +77,27 @@ type Model struct {
 	// message arrives the half-block renderer is used.
 	imageProto      tea.ImageProtocol
 	imageProtoKnown bool
+
+	// maxCachedArtwork bounds the decoded images kept in memory.
+	maxCachedArtwork int
 }
 
 // NewModel builds the initial model. Events are delivered through the given
 // channels, which are owned by the events manager started before the
 // program runs. store is the on-disk artwork cache; nil disables it.
-func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{}, store *artwork.Cache, noArtwork bool) Model {
+func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{}, store *artwork.Cache, noArtwork bool, maxCachedArtwork int) Model {
+	if maxCachedArtwork <= 0 {
+		maxCachedArtwork = DefaultCachedArtwork
+	}
 	return Model{
-		client:    client,
-		events:    events,
-		reconn:    reconn,
-		panes:     []pane{panePlayer},
-		artWork:   map[string]image.Image{},
-		artStore:  store,
-		noArtwork: noArtwork,
+		client:           client,
+		maxCachedArtwork: maxCachedArtwork,
+		events:           events,
+		reconn:           reconn,
+		panes:            []pane{panePlayer},
+		artWork:          map[string]image.Image{},
+		artStore:         store,
+		noArtwork:        noArtwork,
 	}
 }
 

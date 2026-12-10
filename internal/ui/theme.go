@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 
@@ -47,11 +48,36 @@ var theme = DefaultTheme
 // SetTheme swaps the active palette. Call before the program starts.
 func SetTheme(t Theme) { theme = t }
 
+// Apply overrides theme roles from role->color strings, e.g.
+// {"accent": "#f5c2e7", "dim": "249"}. Roles: text, dim, accent, ok,
+// warn, err, box_edge. Unknown roles are rejected.
+func (t Theme) Apply(values map[string]string) (Theme, error) {
+	roles := map[string]*color.Color{
+		"text": &t.Text, "dim": &t.Dim, "accent": &t.Accent,
+		"ok": &t.Ok, "warn": &t.Warn, "err": &t.Err,
+		"box_edge": &t.BoxEdge,
+	}
+	for role, v := range values {
+		dst, ok := roles[role]
+		if !ok {
+			return t, fmt.Errorf("unknown theme role %q (want one of: text, dim, accent, ok, warn, err, box_edge)", role)
+		}
+		*dst = lipgloss.Color(v)
+	}
+	return t, nil
+}
+
 // ThemeFromEnv builds the active theme from LAZIFY_THEME_* environment
 // variables overlaid on the default palette. Values may be hex ("#c0caf5")
 // or ANSI 0–255 ("249").
 func ThemeFromEnv() Theme {
-	t := DefaultTheme
+	return ThemeFromEnvOver(DefaultTheme)
+}
+
+// ThemeFromEnvOver is ThemeFromEnv with base as the starting palette —
+// used to layer environment overrides on top of config-file values.
+func ThemeFromEnvOver(base Theme) Theme {
+	t := base
 	apply := func(env string, dst *color.Color) {
 		if v := os.Getenv(env); v != "" {
 			*dst = lipgloss.Color(v)

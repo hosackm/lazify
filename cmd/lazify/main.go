@@ -18,32 +18,59 @@ import (
 	"time"
 
 	"charm.land/bubbletea/v2"
+
 	"github.com/hosackm/lazify/internal/api"
 	"github.com/hosackm/lazify/internal/artwork"
+	"github.com/hosackm/lazify/internal/config"
 	"github.com/hosackm/lazify/internal/ui"
 )
 
 func main() {
+	// Config file first: it fills the defaults. Environment variables
+	// (and flags) override it, so existing setups keep working unchanged.
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lazify:", err)
+		fmt.Fprintln(os.Stderr, "lazify: ignoring config file")
+	}
+
 	defaultURL := os.Getenv("LAZIFY_URL")
+	if defaultURL == "" {
+		defaultURL = cfg.URL
+	}
 	if defaultURL == "" {
 		defaultURL = "http://localhost:3678"
 	}
+	defaultToken := os.Getenv("LAZIFY_TOKEN")
+	if defaultToken == "" {
+		defaultToken = cfg.Token
+	}
 	url := flag.String("url", defaultURL, "go-librespot web API base URL")
-	token := flag.String("token", os.Getenv("LAZIFY_TOKEN"), "optional bearer token for the web API")
+	token := flag.String("token", defaultToken, "optional bearer token for the web API")
 	noArtwork := flag.Bool("no-artwork", false, "disable artwork fetching")
 	flag.Parse()
 
-	if err := run(*url, *token, *noArtwork); err != nil {
+	if err := run(cfg, *url, *token, *noArtwork); err != nil {
 		fmt.Fprintln(os.Stderr, "lazify:", err)
 		os.Exit(1)
 	}
 }
 
-func run(base, token string, noArtwork bool) error {
-	// Colorscheme passthrough: the Neovim plugin exports LAZIFY_THEME_*
-	// built from the active colorscheme; a bare terminal run keeps the
-	// default palette.
-	ui.SetTheme(ui.ThemeFromEnv())
+func run(cfg config.Config, base, token string, noArtwork bool) error {
+	// Theme precedence: defaults < config file < environment (the Neovim
+	// plugin exports LAZIFY_THEME_* built from the active colorscheme, so
+	// it wins over the config file; a bare terminal run gets config or
+	// defaults).
+	theme := ui.DefaultTheme
+	if len(cfg.Theme) > 0 {
+		t, err := theme.Apply(cfg.Theme)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lazify: config theme:", err)
+		} else {
+			theme = t
+		}
+	}
+	ui.SetTheme(ui.ThemeFromEnvOver(theme))
 
 	// Catch every signal a terminal host may send us: Ctrl-C inside a
 	// normal terminal (SIGINT), :q / bdelete in Neovim (SIGHUP), or an
@@ -75,9 +102,13 @@ func run(base, token string, noArtwork bool) error {
 	// cache directory only disables caching.
 	var store *artwork.Cache
 	if !noArtwork {
-		store = openArtworkCache()
+		store = openArtworkCache(cfg)
 	}
-	model := ui.NewModel(client, events.Events, events.Reconnected, store, noArtwork)
+	maxImages := ui.DefaultCachedArtwork
+	if cfg.Cache.Images != nil && *cfg.Cache.Images > 0 {
+		maxImages = *cfg.Cache.Images
+	}
+	model := ui.NewModel(client, events.Events, events.Reconnected, store, noArtwork, maxImages)
 
 	opts := []tea.ProgramOption{tea.WithContext(ctx)}
 	// rex (libghostty-based) renders Kitty graphics — kitten icat works
@@ -113,18 +144,43 @@ func run(base, token string, noArtwork bool) error {
 
 // openArtworkCache opens the on-disk cover cache, or returns nil (caching
 // off) with a warning when the directory or the configured size limit is
-// unusable.
-func openArtworkCache() *artwork.Cache {
-	dir, err := artwork.DefaultDir()
-	if err != nil {
+// unusable. Environment variables override the config file.
+func openArtworkCache(cfg config.Config) *artwork.Cache {
+	var err error
+	dir := os.Getenv("LAZIFY_CACHE_DIR")
+	if dir == "" {
+		dir = cfg.Cache.Dir
+	}
+	if dir != "" {
+		dir, err = config.ExpandPath(dir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+			return nil
+		}
+	} else if dir, err = artwork.DefaultDir(); err != nil {
 		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
 		return nil
 	}
-	limit, err := artwork.SizeLimitFromEnv()
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
-		return nil
+
+	sizeEnv := os.Getenv("LAZIFY_CACHE_SIZE")
+	var limit int64
+	switch {
+	case sizeEnv != "":
+		limit, err = artwork.ParseSize(sizeEnv)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+			return nil
+		}
+	case cfg.Cache.Size != "":
+		limit, err = artwork.ParseSize(cfg.Cache.Size)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+			return nil
+		}
+	default:
+		limit = artwork.DefaultSizeLimit
 	}
+
 	store, err := artwork.New(dir, limit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
