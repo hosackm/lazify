@@ -83,8 +83,13 @@ func run(base, token string, noArtwork bool) error {
 	// rex (libghostty-based) renders Kitty graphics — kitten icat works
 	// in it — but doesn't answer bubbletea's capability probe, so
 	// auto-detection lands on half-blocks. TERM_PROGRAM is the only
-	// signal rex gives us; force the protocol when we see it.
-	if os.Getenv("TERM_PROGRAM") == "rex" {
+	// signal rex gives us, but it is inherited by everything rex spawns:
+	// inside a Neovim :terminal (which cannot draw graphics) it must NOT
+	// force the protocol. Neovim sets $NVIM in terminal jobs, and the
+	// plugin sets LAZIFY_IN_NVIM explicitly, so both together mark the
+	// "inside Neovim" case.
+	inNvim := os.Getenv("LAZIFY_IN_NVIM") != "" || os.Getenv("NVIM") != ""
+	if os.Getenv("TERM_PROGRAM") == "rex" && !inNvim {
 		opts = append(opts, tea.WithImageProtocol(tea.ImageProtocolKitty))
 	}
 	program := tea.NewProgram(model, opts...)

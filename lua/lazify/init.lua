@@ -229,7 +229,10 @@ function M.open(cfg)
   -- because nvim_open_win entered it). `env` is merged with the parent env.
   state.win, state.buf, state.cfg = win, buf, cfg
   -- Colors from the active colorscheme first, then explicit opts.env wins.
-  local env = vim.tbl_extend("force", theme_env(cfg), cfg.env or {})
+  -- LAZIFY_IN_NVIM tells the TUI it is inside Neovim's :terminal (which
+  -- cannot draw graphics): TERM_PROGRAM=rex is inherited in that case and
+  -- must not trigger the kitty-graphics path.
+  local env = vim.tbl_extend("force", theme_env(cfg), { LAZIFY_IN_NVIM = "1" }, cfg.env or {})
   -- `termopen` rejects an empty `env` table (E475), so only pass it when set.
   local job_opts = { on_exit = on_exit }
   if not vim.tbl_isempty(env) then

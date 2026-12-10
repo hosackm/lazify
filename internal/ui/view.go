@@ -180,12 +180,18 @@ func (m Model) View() tea.View {
 	}
 
 	var art string
-	var artImg image.Image // non-nil: the box interior is left blank for a native image
+	var artImg image.Image // non-nil: the art block is left blank for a native image
 	if img := m.artworkImage(); img != nil && !m.noArtwork {
 		if m.nativeImages() {
-			// True-pixel artwork: an empty bordered box in the text layer,
-			// the picture itself placed into it via the graphics protocol.
-			art = placeholderArtwork(artCols, artRows, "")
+			// True-pixel artwork: the art block stays empty in the text
+			// layer and the picture is placed via the graphics protocol.
+			// No text border: the image tiles are placeholder glyphs whose
+			// rendered width is up to the host terminal, so text drawn
+			// beside them misaligns (observed in rex/libghostty). The
+			// block must keep the bordered box's full geometry (one blank
+			// line per row) or the rest of the layout collapses into it.
+			blank := strings.Repeat(" ", artCols+2)
+			art = blank + strings.Repeat("\n"+blank, artRows+1)
 			artImg = img
 		} else {
 			art = renderHalfBlocks(img, artCols, artRows)
@@ -239,11 +245,11 @@ func (m Model) View() tea.View {
 	v := tea.NewView(content)
 	v.AltScreen = true
 
-	// True-pixel artwork: place the picture into the bordered box left
-	// blank in the text layer. The box is the first (and usually widest)
-	// line of the centered body; mirror lipgloss's centering math to find
-	// its top-left cell, then inset past the border. Only shown while the
-	// player pane is on top — search/list boxes draw over this region.
+	// True-pixel artwork: place the picture over the blank art block.
+	// The block is the first (and usually widest) line of the centered
+	// body; mirror lipgloss's centering math to find its top-left cell.
+	// Only shown while the player pane is on top — search/list boxes
+	// draw over this region.
 	if artImg != nil && len(m.panes) == 1 {
 		contentW, contentH := lipgloss.Width(joined), lipgloss.Height(joined)
 		artW := artCols + 2
@@ -252,10 +258,10 @@ func (m Model) View() tea.View {
 		v.Images = []tea.Image{{
 			Image:  artImg,
 			Key:    m.st.ArtworkURL,
-			X:      x0 + (contentW-artW)/2 + 1,
-			Y:      y0 + 1,
-			Width:  artCols,
-			Height: artRows,
+			X:      x0 + (contentW-artW)/2,
+			Y:      y0,
+			Width:  artCols + 2,
+			Height: artRows + 2,
 			Fit:    tea.FitContain,
 		}}
 	}
