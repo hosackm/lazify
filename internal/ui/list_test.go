@@ -24,7 +24,7 @@ func asModel(t *testing.T, m tea.Model, cmd tea.Cmd) Model {
 // searchModelWith builds a model sitting on the search pane with the
 // given suggestion results loaded.
 func searchModelWith(s *api.Suggestions) Model {
-	m := NewModel(nil, nil, nil, true)
+	m := NewModel(nil, nil, nil, nil, true)
 	m.panes = append(m.panes, paneSearch)
 	m.search.results = s
 	m.search.fetched = "q"

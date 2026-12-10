@@ -11,6 +11,10 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+// closeHandshakeTimeout bounds the attempt to send the WebSocket close
+// frame when the subscription is shut down.
+const closeHandshakeTimeout = time.Second
+
 // Event is the JSON envelope used by the /events WebSocket stream.
 type Event struct {
 	Type string          `json:"type"`
@@ -111,7 +115,10 @@ func NewEvents(base string, token string) (*Events, error) {
 	}, nil
 }
 
-// Run blocks until ctx is cancelled, keeping the subscription alive.
+// Run blocks until ctx is cancelled, keeping the subscription alive. Before
+// it returns the socket has been closed with a proper WebSocket close
+// handshake (see closeSocket), so callers that want the daemon to see a
+// clean disconnect must wait for Run to return before exiting.
 func (e *Events) Run(ctx context.Context) {
 	defer close(e.Events)
 
@@ -161,16 +168,25 @@ func (e *Events) stream(ctx context.Context) error {
 	// fetches its initial snapshot on this notice.
 	e.notifyReconnected()
 
-	// Stop the blocking read when ctx is cancelled.
+	// Stop the blocking read when ctx is cancelled. closeSocket sends the
+	// close frame first so go-librespot logs a normal closure rather than
+	// a read error; conn.Close() then unblocks ReadMessage. closed is
+	// signalled when the helper is finished, so stream only returns once
+	// the handshake is complete.
 	done := make(chan struct{})
+	closed := make(chan struct{})
 	go func() {
+		defer close(closed)
 		select {
 		case <-ctx.Done():
-			conn.Close()
+			closeSocket(conn)
 		case <-done:
 		}
 	}()
-	defer close(done)
+	defer func() {
+		close(done)
+		<-closed
+	}()
 
 	for {
 		_, payload, err := conn.ReadMessage()
@@ -193,4 +209,18 @@ func (e *Events) stream(ctx context.Context) error {
 			return nil
 		}
 	}
+}
+
+// closeSocket closes a WebSocket connection the polite way: a close frame
+// with status NormalClosure, then the TCP connection. Dropping the socket
+// without the frame makes the server's read fail with EOF, which
+// go-librespot reports as "websocket connection errored". WriteControl
+// is safe to call while another goroutine is blocked in ReadMessage.
+func closeSocket(conn *websocket.Conn) {
+	_ = conn.WriteControl(
+		websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
+		time.Now().Add(closeHandshakeTimeout),
+	)
+	_ = conn.Close()
 }

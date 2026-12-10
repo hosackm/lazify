@@ -15,9 +15,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/hosackm/lazify/internal/api"
+	"github.com/hosackm/lazify/internal/artcache"
 	"github.com/hosackm/lazify/internal/ui"
 )
 
@@ -60,10 +62,22 @@ func run(base, token string, noArtwork bool) error {
 	if err != nil {
 		return err
 	}
-	go events.Run(ctx)
+	eventsDone := make(chan struct{})
+	go func() {
+		defer close(eventsDone)
+		events.Run(ctx)
+	}()
 
 	client := api.NewClient(base)
-	model := ui.NewModel(client, events.Events, events.Reconnected, noArtwork)
+
+	// Covers are downloaded from Spotify's CDN (go-librespot only hands out
+	// the URL); keep them on disk so they are fetched once. An unusable
+	// cache directory only disables caching.
+	var store *artcache.Cache
+	if !noArtwork {
+		store = openArtworkCache()
+	}
+	model := ui.NewModel(client, events.Events, events.Reconnected, store, noArtwork)
 
 	program := tea.NewProgram(
 		model,
@@ -75,5 +89,37 @@ func run(base, token string, noArtwork bool) error {
 	if err != nil && ctx.Err() == nil {
 		return fmt.Errorf("tui: %w", err)
 	}
+
+	// Shut the event subscription down before exiting: cancelling the
+	// context makes Events.Run close the WebSocket with a proper close
+	// handshake, and the process must stay alive until that is written or
+	// go-librespot only sees the TCP connection drop ("EOF").
+	stop()
+	select {
+	case <-eventsDone:
+	case <-time.After(3 * time.Second):
+	}
 	return nil
+}
+
+// openArtworkCache opens the on-disk cover cache, or returns nil (caching
+// off) with a warning when the directory or the configured size limit is
+// unusable.
+func openArtworkCache() *artcache.Cache {
+	dir, err := artcache.DefaultDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+		return nil
+	}
+	limit, err := artcache.SizeLimitFromEnv()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+		return nil
+	}
+	store, err := artcache.New(dir, limit)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
+		return nil
+	}
+	return store
 }

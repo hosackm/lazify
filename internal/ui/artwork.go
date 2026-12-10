@@ -1,14 +1,27 @@
 package ui
 
 import (
+	"bytes"
+	"fmt"
 	"image"
 	_ "image/jpeg" // register JPEG decoder for Spotify covers
 	_ "image/png"  // register PNG decoder
+	"io"
+	"net/http"
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/hosackm/lazify/internal/api"
+	"github.com/hosackm/lazify/internal/artcache"
 	"golang.org/x/image/draw"
 )
+
+// maxCachedArtwork bounds the decoded images kept in memory. A decoded
+// cover costs 0.6–1.6 MB; beyond the limit the least recently displayed
+// ones are dropped and re-decoded from the disk cache when needed again.
+const maxCachedArtwork = 16
+
+// maxImageBytes caps how much a single cover download may read.
+const maxImageBytes = 8 << 20
 
 // handleEvent applies an event against the player state. Events that arrive
 // before the initial status snapshot are queued (see plan.md). Returns a
@@ -30,7 +43,7 @@ func (m *Model) handleEvent(ev api.Event) tea.Cmd {
 }
 
 // syncArtwork makes sure we are loading the artwork for the current cover
-// URL, consulting the cache first.
+// URL, consulting the caches first.
 func (m *Model) syncArtwork() tea.Cmd {
 	if m.noArtwork {
 		return nil
@@ -44,6 +57,7 @@ func (m *Model) syncArtwork() tea.Cmd {
 		return nil
 	}
 	if _, ok := m.artCache[url]; ok {
+		m.touchArtwork(url)
 		m.st.ArtworkURL = url
 		return nil
 	}
@@ -51,12 +65,14 @@ func (m *Model) syncArtwork() tea.Cmd {
 		return nil
 	}
 	m.artLoading = url
-	return fetchArtwork(url)
+	return fetchArtwork(m.artStore, url)
 }
 
-func fetchArtwork(url string) tea.Cmd {
+// fetchArtwork loads the cover for url from the disk cache when possible
+// and from the network otherwise, storing a fresh download on disk.
+func fetchArtwork(store *artcache.Cache, url string) tea.Cmd {
 	return func() tea.Msg {
-		img, err := downloadImage(url)
+		img, err := loadArtwork(store, url)
 		return artworkMsg{url: url, img: img, err: err}
 	}
 }
@@ -71,10 +87,36 @@ func (m *Model) setArtwork(msg artworkMsg) {
 		return
 	}
 	m.artErr = ""
-	m.artCache[msg.url] = msg.img
+	m.cacheArtwork(msg.url, msg.img)
 	if m.st.AlbumCoverURL == msg.url {
+		m.touchArtwork(msg.url)
 		m.st.ArtworkURL = msg.url
 	}
+}
+
+// cacheArtwork adds a decoded image to the in-memory cache, evicting the
+// least recently displayed entries beyond maxCachedArtwork.
+func (m *Model) cacheArtwork(url string, img image.Image) {
+	m.artCache[url] = img
+	m.touchArtwork(url)
+	for len(m.artOrder) > maxCachedArtwork {
+		oldest := m.artOrder[0]
+		m.artOrder = m.artOrder[1:]
+		if oldest != m.st.ArtworkURL {
+			delete(m.artCache, oldest)
+		}
+	}
+}
+
+// touchArtwork marks url as most recently used.
+func (m *Model) touchArtwork(url string) {
+	for i, u := range m.artOrder {
+		if u == url {
+			m.artOrder = append(m.artOrder[:i], m.artOrder[i+1:]...)
+			break
+		}
+	}
+	m.artOrder = append(m.artOrder, url)
 }
 
 // artworkImage returns the image to render, or nil for the placeholder.
@@ -85,20 +127,42 @@ func (m *Model) artworkImage() image.Image {
 	return m.artCache[m.st.ArtworkURL]
 }
 
-// downloadImage fetches and decodes an image without blocking the update
-// loop. The format is detected from the content itself; Spotify cover URLs
-// are typically JPEG or PNG.
-func downloadImage(url string) (image.Image, error) {
+// loadArtwork returns the decoded cover for url. The disk cache is
+// consulted first; a cached file that does not decode is removed and
+// treated as a miss. A fresh download is stored before it is returned so
+// the next run needs no network. store may be nil.
+func loadArtwork(store *artcache.Cache, url string) (image.Image, error) {
+	if data, err := store.Get(url); err == nil {
+		if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
+			return img, nil
+		}
+		_ = store.Remove(url)
+	}
+	data, err := downloadImage(url)
+	if err != nil {
+		return nil, err
+	}
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, err
+	}
+	_ = store.Put(url, data)
+	return img, nil
+}
+
+// downloadImage fetches an image without blocking the update loop. The
+// format is detected from the content itself; Spotify cover URLs are
+// typically JPEG or PNG.
+func downloadImage(url string) ([]byte, error) {
 	resp, err := httpGet(url)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	img, _, err := image.Decode(resp.Body)
-	if err != nil {
-		return nil, err
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: %s", url, resp.Status)
 	}
-	return img, nil
+	return io.ReadAll(io.LimitReader(resp.Body, maxImageBytes))
 }
 
 // scaleImage resizes img to exactly w x h pixels.

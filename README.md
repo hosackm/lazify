@@ -29,7 +29,9 @@ Optional: `LAZIFY_TOKEN` / `-token` for daemons with an auth token.
 ## Architecture
 
 - `internal/api` — HTTP client (`GET /status`) and the `/events` WebSocket
-  subscription with automatic reconnect.
+  subscription with automatic reconnect and a clean close on shutdown.
+- `internal/artcache` — on-disk cache of album covers keyed by URL, with
+  LRU size limiting.
 - `internal/player` — playback state and the position-anchor clock
   (`Position` + `LastPositionUpdate`, displayed position derived, never
   incremented in place). Fully unit-tested.
@@ -57,6 +59,27 @@ artwork as truecolor upper-half blocks instead, for two reasons:
 The half-block renderer works in Ghostty, Kitty, iTerm2, Alacritty and
 Neovim alike. Images are fetched/decoded off the update loop and cached
 by URL; a placeholder is shown while loading or when artwork is missing.
+
+go-librespot does not cache or proxy artwork — `album_cover_url` is a
+Spotify CDN URL (`https://i.scdn.co/image/<id>`) that the client downloads
+itself — so lazify keeps covers in an on-disk cache and fetches each one
+once. The raw bytes land in `$LAZIFY_CACHE_DIR`, or
+`<user cache dir>/lazify/artwork` by default (`~/.cache/lazify/artwork` on
+Linux, `~/Library/Caches/lazify/artwork` on macOS), bounded to
+`LAZIFY_CACHE_SIZE` (default `256MB`; e.g. `100MB`, `1.5GB`, `0` for no
+limit) with least-recently-used eviction. The in-memory cache of decoded
+images is capped at 16 covers. `-no-artwork` skips all of it.
+
+### Clean disconnect from the daemon
+
+On quit lazify closes the `/events` WebSocket with a proper close frame
+(status 1000) and waits for that to be written before exiting. Dropping the
+TCP connection instead is what made go-librespot log
+`websocket connection errored ... failed to read frame header: EOF`.
+Note that go-librespot ≤ v0.10.8 still logs *any* client disconnect at error
+level, even a normal one (`received close frame: status = StatusNormalClosure`);
+that line is harmless and can only be silenced upstream, e.g. by treating
+`websocket.CloseStatus(err) != -1` in `GetEvents` as a debug-level event.
 
 ## Neovim integration
 
