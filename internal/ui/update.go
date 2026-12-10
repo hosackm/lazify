@@ -23,6 +23,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// the protocol is better than half-blocks (kitty, sixel, iTerm2).
 		m.imageProto = msg.Protocol
 		m.imageProtoKnown = true
+		debugResize("image protocol detected: %s (cell %dx%d px)", msg.Protocol, msg.CellWidth, msg.CellHeight)
 		return m, nil
 
 	case resizeMsg:

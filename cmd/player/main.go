@@ -79,10 +79,15 @@ func run(base, token string, noArtwork bool) error {
 	}
 	model := ui.NewModel(client, events.Events, events.Reconnected, store, noArtwork)
 
-	program := tea.NewProgram(
-		model,
-		tea.WithContext(ctx),
-	)
+	opts := []tea.ProgramOption{tea.WithContext(ctx)}
+	// rex (libghostty-based) renders Kitty graphics — kitten icat works
+	// in it — but doesn't answer bubbletea's capability probe, so
+	// auto-detection lands on half-blocks. TERM_PROGRAM is the only
+	// signal rex gives us; force the protocol when we see it.
+	if os.Getenv("TERM_PROGRAM") == "rex" {
+		opts = append(opts, tea.WithImageProtocol(tea.ImageProtocolKitty))
+	}
+	program := tea.NewProgram(model, opts...)
 
 	_, err = program.Run()
 	if err != nil && ctx.Err() == nil {
