@@ -72,6 +72,11 @@ type Model struct {
 	artLoading string         // URL currently being fetched, "" when idle
 	artErr     string         // last artwork error, shown in the placeholder
 	noArtwork  bool
+
+	// Detected image protocol (tea.ImageSupportMsg). Until the first
+	// message arrives the half-block renderer is used.
+	imageProto      tea.ImageProtocol
+	imageProtoKnown bool
 }
 
 // NewModel builds the initial model. Events are delivered through the given
@@ -97,6 +102,7 @@ func (m Model) Init() tea.Cmd {
 		waitForEvent(m.events),
 		waitForReconnect(m.reconn),
 		tick(),
+		tea.RequestImageSupport,
 	)
 }
 
@@ -136,4 +142,13 @@ func waitForReconnect(reconn <-chan struct{}) tea.Cmd {
 		<-reconn
 		return reconnectedMsg{}
 	}
+}
+
+// nativeImages reports whether the terminal draws pictures with a
+// true-pixel protocol (kitty, sixel, iTerm2), as opposed to half-block
+// cells. Unknown until the first ImageSupportMsg arrives.
+func (m Model) nativeImages() bool {
+	return m.imageProtoKnown &&
+		m.imageProto != tea.ImageProtocolHalfBlocks &&
+		m.imageProto != tea.ImageProtocolAuto
 }

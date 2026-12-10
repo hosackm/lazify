@@ -18,6 +18,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.applySize(msg.Width, msg.Height)
 		return m, nil
 
+	case tea.ImageSupportMsg:
+		// How the terminal draws images; true-pixel artwork is used when
+		// the protocol is better than half-blocks (kitty, sixel, iTerm2).
+		m.imageProto = msg.Protocol
+		m.imageProtoKnown = true
+		return m, nil
+
 	case resizeMsg:
 		// Fallback resize detection: the tick poll noticed a size change
 		// that SIGWINCH missed (e.g. inside a Neovim floating window).

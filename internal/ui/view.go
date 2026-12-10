@@ -180,8 +180,16 @@ func (m Model) View() tea.View {
 	}
 
 	var art string
+	var artImg image.Image // non-nil: the box interior is left blank for a native image
 	if img := m.artworkImage(); img != nil && !m.noArtwork {
-		art = renderHalfBlocks(img, artCols, artRows)
+		if m.nativeImages() {
+			// True-pixel artwork: an empty bordered box in the text layer,
+			// the picture itself placed into it via the graphics protocol.
+			art = placeholderArtwork(artCols, artRows, "")
+			artImg = img
+		} else {
+			art = renderHalfBlocks(img, artCols, artRows)
+		}
 	} else {
 		label := "♪"
 		switch {
@@ -221,13 +229,36 @@ func (m Model) View() tea.View {
 	hint := hintLine([2]string{"space", "play/pause"}, [2]string{"/", "search"}, [2]string{"q", "quit"})
 	body = append(body, "", hint)
 
-	base := lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center,
-		lipgloss.JoinVertical(lipgloss.Center, body...))
+	joined := lipgloss.JoinVertical(lipgloss.Center, body...)
+	base := lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, joined)
 
 	// Float the active pane's box over the player. Covering the artwork
 	// while navigating is fine; the player view is fully re-rendered
 	// underneath.
 	content := base
+	v := tea.NewView(content)
+	v.AltScreen = true
+
+	// True-pixel artwork: place the picture into the bordered box left
+	// blank in the text layer. The box is the first (and usually widest)
+	// line of the centered body; mirror lipgloss's centering math to find
+	// its top-left cell, then inset past the border. Only shown while the
+	// player pane is on top — search/list boxes draw over this region.
+	if artImg != nil && len(m.panes) == 1 {
+		contentW, contentH := lipgloss.Width(joined), lipgloss.Height(joined)
+		artW := artCols + 2
+		x0 := (m.width - contentW) / 2
+		y0 := (m.height - contentH) / 2
+		v.Images = []tea.Image{{
+			Image:  artImg,
+			Key:    m.st.ArtworkURL,
+			X:      x0 + (contentW-artW)/2 + 1,
+			Y:      y0 + 1,
+			Width:  artCols,
+			Height: artRows,
+			Fit:    tea.FitContain,
+		}}
+	}
 	if len(m.panes) > 1 {
 		var box string
 		switch m.panes[len(m.panes)-1] {
@@ -239,11 +270,9 @@ func (m Model) View() tea.View {
 			box = ""
 		}
 		if box != "" {
-			content = overlay(base, box, centerRow(m.height, box), centerCol(m.width, box))
+			v.Content = overlay(base, box, centerRow(m.height, box), centerCol(m.width, box))
 		}
 	}
-	v := tea.NewView(content)
-	v.AltScreen = true
 	return v
 }
 
