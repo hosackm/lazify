@@ -18,7 +18,7 @@ daemon — closing the TUI never interrupts playback.
 ## Build & run
 
 ```sh
-go build -o lazify ./cmd/player
+go build -o lazify ./cmd/lazify
 ./lazify                       # assumes go-librespot on http://localhost:3678
 LAZIFY_URL=http://host:3678 ./lazify
 ./lazify -no-artwork

@@ -30,7 +30,7 @@ jobs:
           GOARCH: ${{ matrix.goarch }}
         run: |
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
-            -o "lazify-${{ matrix.goos }}-${{ matrix.goarch }}" ./cmd/player
+            -o "lazify-${{ matrix.goos }}-${{ matrix.goarch }}" ./cmd/lazify
 
       # Guards against a missing GOOS/GOARCH: every asset would silently be
       # the runner's native linux/amd64 binary.

@@ -140,7 +140,7 @@ function M.build_from_source(root)
     return false, "neither a release download nor `go build` is possible: go not found on $PATH"
   end
   local _, binary = bin_paths(root)
-  local cmd = ("cd %s && go build -o %s ./cmd/player"):format(
+  local cmd = ("cd %s && go build -o %s ./cmd/lazify"):format(
     vim.fn.shellescape(root),
     vim.fn.shellescape(binary)
   )
