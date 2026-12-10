@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/hosackm/lazify/internal/artcache"
+	"github.com/hosackm/lazify/internal/artwork"
 )
 
 // pngBytes encodes a tiny PNG so tests do not depend on external files.
@@ -36,7 +36,7 @@ func TestLoadArtworkDiskCache(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	store, err := artcache.New(t.TempDir(), 0)
+	store, err := artwork.New(t.TempDir(), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestLoadArtworkCorruptCacheEntry(t *testing.T) {
 	defer srv.Close()
 	url := srv.URL + "/cover"
 
-	store, _ := artcache.New(t.TempDir(), 0)
+	store, _ := artwork.New(t.TempDir(), 0)
 	_ = store.Put(url, []byte("not an image"))
 
 	if _, err := loadArtwork(store, url); err != nil {
@@ -112,19 +112,19 @@ func TestArtworkMemoryCacheBounded(t *testing.T) {
 		m.st.AlbumCoverURL = u
 		m.setArtwork(artworkMsg{url: u, img: img})
 	}
-	if len(m.artCache) > maxCachedArtwork {
-		t.Fatalf("memory cache holds %d images, want at most %d", len(m.artCache), maxCachedArtwork)
+	if len(m.artWork) > maxCachedArtwork {
+		t.Fatalf("memory cache holds %d images, want at most %d", len(m.artWork), maxCachedArtwork)
 	}
 	if m.artworkImage() == nil {
 		t.Fatal("the cover on screen was evicted")
 	}
 	// The most recent entries are still there, the oldest are gone.
 	for _, u := range urls[len(urls)-maxCachedArtwork:] {
-		if _, ok := m.artCache[u]; !ok {
+		if _, ok := m.artWork[u]; !ok {
 			t.Fatalf("recent cover %q evicted", u)
 		}
 	}
-	if _, ok := m.artCache[urls[0]]; ok {
+	if _, ok := m.artWork[urls[0]]; ok {
 		t.Fatal("oldest cover was not evicted")
 	}
 }

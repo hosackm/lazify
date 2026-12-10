@@ -1,4 +1,4 @@
-// Package artcache is a small on-disk cache for album cover images keyed
+// Package artwork is a small on-disk cache for album cover images keyed
 // by their URL.
 //
 // go-librespot does not proxy or cache artwork: its API only names the
@@ -11,7 +11,7 @@
 // least-recently-used entries are evicted after each write; "use" is the
 // file access time, which Get refreshes explicitly so the cache behaves
 // the same on noatime mounts.
-package artcache
+package artwork
 
 import (
 	"crypto/sha256"
@@ -26,11 +26,11 @@ import (
 )
 
 // ErrNotFound is returned by Get when the URL is not cached.
-var ErrNotFound = errors.New("artcache: not found")
+var ErrNotFound = errors.New("artwork: not found")
 
 // ErrDisabled is returned by a nil *Cache, so callers can use a cache
 // that failed to initialize as if caching were switched off.
-var ErrDisabled = errors.New("artcache: disabled")
+var ErrDisabled = errors.New("artwork: disabled")
 
 // DefaultSizeLimit bounds the cache unless LAZIFY_CACHE_SIZE says otherwise.
 const DefaultSizeLimit = 256 << 20 // 256 MiB

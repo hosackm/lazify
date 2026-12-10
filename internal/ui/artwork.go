@@ -11,7 +11,7 @@ import (
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/hosackm/lazify/internal/api"
-	"github.com/hosackm/lazify/internal/artcache"
+	"github.com/hosackm/lazify/internal/artwork"
 	"golang.org/x/image/draw"
 )
 
@@ -56,7 +56,7 @@ func (m *Model) syncArtwork() tea.Cmd {
 	if m.st.ArtworkURL == url {
 		return nil
 	}
-	if _, ok := m.artCache[url]; ok {
+	if _, ok := m.artWork[url]; ok {
 		m.touchArtwork(url)
 		m.st.ArtworkURL = url
 		return nil
@@ -70,7 +70,7 @@ func (m *Model) syncArtwork() tea.Cmd {
 
 // fetchArtwork loads the cover for url from the disk cache when possible
 // and from the network otherwise, storing a fresh download on disk.
-func fetchArtwork(store *artcache.Cache, url string) tea.Cmd {
+func fetchArtwork(store *artwork.Cache, url string) tea.Cmd {
 	return func() tea.Msg {
 		img, err := loadArtwork(store, url)
 		return artworkMsg{url: url, img: img, err: err}
@@ -97,13 +97,13 @@ func (m *Model) setArtwork(msg artworkMsg) {
 // cacheArtwork adds a decoded image to the in-memory cache, evicting the
 // least recently displayed entries beyond maxCachedArtwork.
 func (m *Model) cacheArtwork(url string, img image.Image) {
-	m.artCache[url] = img
+	m.artWork[url] = img
 	m.touchArtwork(url)
 	for len(m.artOrder) > maxCachedArtwork {
 		oldest := m.artOrder[0]
 		m.artOrder = m.artOrder[1:]
 		if oldest != m.st.ArtworkURL {
-			delete(m.artCache, oldest)
+			delete(m.artWork, oldest)
 		}
 	}
 }
@@ -124,14 +124,14 @@ func (m *Model) artworkImage() image.Image {
 	if m.st.ArtworkURL == "" {
 		return nil
 	}
-	return m.artCache[m.st.ArtworkURL]
+	return m.artWork[m.st.ArtworkURL]
 }
 
 // loadArtwork returns the decoded cover for url. The disk cache is
 // consulted first; a cached file that does not decode is removed and
 // treated as a miss. A fresh download is stored before it is returned so
 // the next run needs no network. store may be nil.
-func loadArtwork(store *artcache.Cache, url string) (image.Image, error) {
+func loadArtwork(store *artwork.Cache, url string) (image.Image, error) {
 	if data, err := store.Get(url); err == nil {
 		if img, _, err := image.Decode(bytes.NewReader(data)); err == nil {
 			return img, nil

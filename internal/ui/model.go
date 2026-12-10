@@ -7,7 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/hosackm/lazify/internal/api"
-	"github.com/hosackm/lazify/internal/artcache"
+	"github.com/hosackm/lazify/internal/artwork"
 	"github.com/hosackm/lazify/internal/player"
 )
 
@@ -66,24 +66,24 @@ type Model struct {
 
 	width, height int
 
-	artCache   map[string]image.Image
-	artOrder   []string        // URLs in m.artCache, least recently used first
-	artStore   *artcache.Cache // on-disk cover cache; nil disables it
-	artLoading string          // URL currently being fetched, "" when idle
-	artErr     string          // last artwork error, shown in the placeholder
+	artWork    map[string]image.Image
+	artOrder   []string       // URLs in m.artWork, least recently used first
+	artStore   *artwork.Cache // on-disk cover cache; nil disables it
+	artLoading string         // URL currently being fetched, "" when idle
+	artErr     string         // last artwork error, shown in the placeholder
 	noArtwork  bool
 }
 
 // NewModel builds the initial model. Events are delivered through the given
 // channels, which are owned by the events manager started before the
 // program runs. store is the on-disk artwork cache; nil disables it.
-func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{}, store *artcache.Cache, noArtwork bool) Model {
+func NewModel(client *api.Client, events <-chan api.Event, reconn <-chan struct{}, store *artwork.Cache, noArtwork bool) Model {
 	return Model{
 		client:    client,
 		events:    events,
 		reconn:    reconn,
 		panes:     []pane{panePlayer},
-		artCache:  map[string]image.Image{},
+		artWork:   map[string]image.Image{},
 		artStore:  store,
 		noArtwork: noArtwork,
 	}

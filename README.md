@@ -30,7 +30,7 @@ Optional: `LAZIFY_TOKEN` / `-token` for daemons with an auth token.
 
 - `internal/api` — HTTP client (`GET /status`) and the `/events` WebSocket
   subscription with automatic reconnect and a clean close on shutdown.
-- `internal/artcache` — on-disk cache of album covers keyed by URL, with
+- `internal/artwork` — on-disk cache of album covers keyed by URL, with
   LRU size limiting.
 - `internal/player` — playback state and the position-anchor clock
   (`Position` + `LastPositionUpdate`, displayed position derived, never

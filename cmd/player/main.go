@@ -19,7 +19,7 @@ import (
 
 	"github.com/charmbracelet/bubbletea"
 	"github.com/hosackm/lazify/internal/api"
-	"github.com/hosackm/lazify/internal/artcache"
+	"github.com/hosackm/lazify/internal/artwork"
 	"github.com/hosackm/lazify/internal/ui"
 )
 
@@ -73,7 +73,7 @@ func run(base, token string, noArtwork bool) error {
 	// Covers are downloaded from Spotify's CDN (go-librespot only hands out
 	// the URL); keep them on disk so they are fetched once. An unusable
 	// cache directory only disables caching.
-	var store *artcache.Cache
+	var store *artwork.Cache
 	if !noArtwork {
 		store = openArtworkCache()
 	}
@@ -105,18 +105,18 @@ func run(base, token string, noArtwork bool) error {
 // openArtworkCache opens the on-disk cover cache, or returns nil (caching
 // off) with a warning when the directory or the configured size limit is
 // unusable.
-func openArtworkCache() *artcache.Cache {
-	dir, err := artcache.DefaultDir()
+func openArtworkCache() *artwork.Cache {
+	dir, err := artwork.DefaultDir()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
 		return nil
 	}
-	limit, err := artcache.SizeLimitFromEnv()
+	limit, err := artwork.SizeLimitFromEnv()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
 		return nil
 	}
-	store, err := artcache.New(dir, limit)
+	store, err := artwork.New(dir, limit)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "lazify: artwork cache disabled:", err)
 		return nil
